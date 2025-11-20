@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Результаты звонков и встреч</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #e6f2ff, #f8fbff);
+      margin: 0;
+      padding: 20px;
+      color: #0a2a43;
+    }
+
+    h1 {
+      text-align: center;
+      color: #0a3d91;
+      margin-bottom: 30px;
+    }
+
+    .tables-container {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px; /* уменьшили с 20px до 10px */
+      flex-wrap: nowrap;
+    }
+
+
+    .table-card {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 15px;
+      width: 520px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
+      border: 1px solid #d6e6ff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+
+    th, td {
+      padding: 10px;
+      border-bottom: 1px solid #e0ecff;
+      text-align: left;
+      max-width: 140px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    th {
+      background: #0a3d91;
+      color: white;
+      border-radius: 8px 8px 0 0;
+    }
+
+    .avatar {
+      width: 45px;
+      height: 45px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid #0a3d91;
+    }
+
+    .manager-row:hover {
+      background: #f0f7ff;
+      transition: 0.3s;
+    }
+
+    /* Мини-формы под таблицами вертикально */
+    .controls {
+      margin-top: 30px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      max-width: 440px;
+    }
+
+    .control-card {
+      background: white;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid #d6e6ff;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+    }
+
+    .control-card h4 {
+      margin: 0 0 8px 0;
+      color: #0a3d91;
+      font-size: 14px;
+    }
+
+    .control-card input, .control-card select {
+      width: 100%;
+      padding: 5px;
+      margin-bottom: 5px;
+      border-radius: 6px;
+      border: 1px solid #bcd3ff;
+      font-size: 12px;
+    }
+
+    .control-card button {
+      width: 100%;
+      padding: 6px;
+      border: none;
+      border-radius: 6px;
+      background: #0a3d91;
+      color: white;
+      cursor: pointer;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Результаты работы менеджеров</h1>
+
+  <div class="tables-container">
+    <div class="table-card">
+      <h2>Количество звонков</h2>
+      <table id="callsTable">
+        <thead>
+          <tr>
+            <th>Рейтинг</th>
+            <th>Фото</th>
+            <th>ФИО</th>
+            <th>Звонки</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="table-card">
+      <h2>Количество встреч</h2>
+      <table id="meetingsTable">
+        <thead>
+          <tr>
+            <th>Рейтинг</th>
+            <th>Фото</th>
+            <th>ФИО</th>
+            <th>Встречи</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Мини-формы под таблицами вертикально -->
+  <div class="controls">
+    <div class="control-card">
+      <h4>Обновить звонки</h4>
+      <select id="callsManagerSelect"></select>
+      <input id="callsValue" type="number" placeholder="Количество звонков">
+      <button onclick="updateCalls()">Обновить звонки</button>
+    </div>
+
+    <div class="control-card">
+      <h4>Обновить встречи</h4>
+      <select id="meetingsManagerSelect"></select>
+      <input id="meetingsValue" type="number" placeholder="Количество встреч">
+      <button onclick="updateMeetings()">Обновить встречи</button>
+    </div>
+  </div>
+
+  <script>
+const API_URL = "https://script.google.com/macros/s/AKfycbzNNRdGxoiNnUy1_RyukQj-_VGdqy_zDeP3BsxBWi_rPDDOPOisyEyejuSxyLZoApb3/exec"; // вставь свой URL
+
+// Поддерживаем JSONP (callback) — на случай проблем с CORS
+async function fetchManagers() {
+  try {
+    // Попробуем обычный fetch сначала
+    const res = await fetch(API_URL);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    return data;
+  } catch (err) {
+    console.warn("Обычный fetch не сработал, пробуем JSONP:", err);
+    // JSONP fallback: создаём <script> с callback
+    return new Promise((resolve, reject) => {
+      const cbName = "gsCallback_" + Date.now();
+      window[cbName] = function(data) {
+        resolve(data);
+        // очистка
+        delete window[cbName];
+        script.remove();
+      };
+      const script = document.createElement('script');
+      script.src = API_URL + "?callback=" + cbName;
+      script.onerror = () => {
+        delete window[cbName];
+        reject(new Error("JSONP load error"));
+      };
+      document.body.appendChild(script);
+    });
+  }
+}
+
+function getRank(index) {
+  switch(index) {
+    case 0: return "ТОП-1";
+    case 1: return "ТОП-2";
+    case 2: return "ТОП-3";
+    default: return (index + 1).toString();
+  }
+}
+
+function renderTablesFromData(raw) {
+  // Ожидаем объекты с ключами: ФИО, Фото, Звонки, Встречи
+  const managers = raw.map(item => ({
+    name: item["ФИО"] || item["ФIO"] || item["Name"] || "",
+    photo: item["Фото"] || item["Photo"] || "",
+    calls: Number(item["Звонки"] || item["Calls"] || 0),
+    meetings: Number(item["Встречи"] || item["Meetings"] || 0)
+  }));
+
+  const callsTable = document.querySelector('#callsTable tbody');
+  const meetingsTable = document.querySelector('#meetingsTable tbody');
+
+  const sortedByCalls = [...managers].sort((a,b)=> b.calls - a.calls).slice(0,6);
+  callsTable.innerHTML = sortedByCalls.map((m,i)=>`
+    <tr class="manager-row">
+      <td>${getRank(i)}</td>
+      <td><img src="${m.photo}" class="avatar" onerror="this.src='placeholder.png'"></td>
+      <td>${m.name}</td>
+      <td>${m.calls}</td>
+    </tr>`).join('');
+
+  const sortedByMeetings = [...managers].sort((a,b)=> b.meetings - a.meetings).slice(0,6);
+  meetingsTable.innerHTML = sortedByMeetings.map((m,i)=>`
+    <tr class="manager-row">
+      <td>${getRank(i)}</td>
+      <td><img src="${m.photo}" class="avatar" onerror="this.src='placeholder.png'"></td>
+      <td>${m.name}</td>
+      <td>${m.meetings}</td>
+    </tr>`).join('');
+}
+
+// запуск
+async function init() {
+  try {
+    const raw = await fetchManagers();
+    renderTablesFromData(raw);
+  } catch (e) {
+    console.error("Не удалось загрузить менеджеров:", e);
+  }
+}
+
+init();
+// обновлять каждые 30 секунд
+setInterval(init, 30000);
+</script>
+
+</body>
+</html>
